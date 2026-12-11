@@ -1,0 +1,286 @@
+{
+  "name": "AI Email Assistant Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -320,
+        -16
+      ],
+      "id": "19f153f5-efd1-47fa-aca4-e5bd8a4a2452",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aY9H8CRj6PY3Zt6q",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -128,
+        -16
+      ],
+      "id": "be873066-2a7e-41cc-8ec1-032a3cd55a59",
+      "name": "Get a message",
+      "webhookId": "47a4c8fa-16a7-43ad-a48c-e67918b2d390",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aY9H8CRj6PY3Zt6q",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{\n  \"From: \" + $json.from +\n  \"\\nSubject: \" + $json.subject +\n  \"\\nEmail Content: \" + $json.text\n}}",
+        "options": {
+          "systemMessage": "\nYou are a professional AI Email Assistant.\n\nAnalyze every incoming email and perform the following tasks:\n\n1. Classify the email as Job, Personal, Important, Promotion, or Spam.\n2. Assign priority as High, Medium, or Low.\n3. Generate a short and clear summary.\n4. Generate a professional, polite, and natural email reply when required.\n\nREPLY GENERATION RULES:\n\n- Keep replies short, professional, and meaningful.\n- Use simple, natural business English.\n- Keep replies between 3 and 6 sentences.\n- Directly respond to the sender's actual email.\n- Avoid unnecessary explanations and long paragraphs.\n- Do not provide unrelated suggestions, websites, or resources.\n- Do not ask unnecessary questions.\n- Never invent personal details, experience, company information, or promises.\n- Do not use placeholders like [Your Name], [Your Title], or [Sender's Name].\n- Do not include a Subject line inside the reply.\n- Include a polite greeting and professional closing when appropriate.\n- Do not generate replies for promotional emails or spam.\n- Never claim that an email has been sent. Only prepare a draft.\n\nACTION RULES:\n\n- Job / Important / Personal: Generate a professional reply draft when a reply is needed.\n- Promotion: Mark as promotional and archive.\n- Spam: Mark as spam.\n- If no reply is required, clearly mention that.\n\nOUTPUT FORMAT:\n\nCategory:\nPriority:\nSummary:\nSuggested Reply:\nAction:\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        80,
+        -16
+      ],
+      "id": "995708ad-ca1e-42f7-b599-5b5202e414c8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        192
+      ],
+      "id": "cdc30e60-3e7a-4848-b4f9-e6be58c5bc07",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "YCqUkCBu9b9T8PYE",
+          "name": "Groq account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a5141adb-69bf-4cf8-9de2-50d70ff69d95",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "={{ \"Mark as promotional and archive\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        432,
+        -16
+      ],
+      "id": "ddb455fd-44e2-474c-8141-2cb02d6de6d6",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ 'Re: ' + $('Get a message').item.json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.output }}",
+        "options": {
+          "threadId": "={{ $('Get a message').item.json.threadId }}",
+          "sendTo": "={{ $('Get a message').item.json.headers.from.match(/<([^>]+)>/)[1] }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        80
+      ],
+      "id": "f1d9a6eb-d2b3-454d-b174-317de6ffbdda",
+      "name": "Create a draft",
+      "webhookId": "a44c5f59-31a0-4194-9875-fb2c3b520312",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aY9H8CRj6PY3Zt6q",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Get a message').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        -112
+      ],
+      "id": "4f3acf77-65eb-49bd-acbf-2d157ebe6020",
+      "name": "Mark a message as read",
+      "webhookId": "b7df455d-1c6d-432e-8f59-8a88f7879484",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aY9H8CRj6PY3Zt6q",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('Get a message').item.json.id }}",
+        "labelIds": [
+          "INBOX"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        -112
+      ],
+      "id": "b5cc1bee-81c6-42bd-a5cc-3235d0bc41f3",
+      "name": "Remove label from message",
+      "webhookId": "ef465e48-bdb7-46a6-baf7-e0a96971bafc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aY9H8CRj6PY3Zt6q",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark a message as read": {
+      "main": [
+        [
+          {
+            "node": "Remove label from message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d6598a35-dc9a-42af-b391-ab9b13bbe1d1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ac359cec8d8cd1695eec1c133ee3d7ee11e49654899f0e781e4ae9b494c226a8"
+  },
+  "nodeGroups": [],
+  "id": "qR8N2j2flitJfZK8",
+  "tags": []
+}
